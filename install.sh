@@ -86,6 +86,57 @@ verify_checksum() {
     echo "Checksum verified."
 }
 
+# --- Linux firewall ---------------------------------------------------------
+# Toss listens on the first free port of this range (ports.go: firstPort and
+# lastPort, keep in sync). Only private (LAN) addresses are let in.
+# Set TOSS_NO_FIREWALL=1 to leave the firewall alone.
+TOSS_PORTS="28080:28089"
+LAN_NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+UFW_CONF="${UFW_CONF:-/etc/ufw/ufw.conf}"
+
+# Prints the root commands that open TOSS_PORTS in the active firewall
+# (nothing if neither ufw nor firewalld is on).
+firewall_commands() {
+    local net zone
+    if command -v ufw >/dev/null 2>&1 && grep -qi '^ENABLED=yes' "$UFW_CONF" 2>/dev/null; then
+        # The profile also tells toss that its ports were opened.
+        echo "printf '[Toss]\\ntitle=Toss\\ndescription=Share files on the local network\\nports=$TOSS_PORTS/tcp\\n' > /etc/ufw/applications.d/toss"
+        echo "chmod 644 /etc/ufw/applications.d/toss"
+        for net in $LAN_NETS; do
+            echo "ufw allow from $net to any app Toss"
+        done
+    elif command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then
+        # Runtime and permanent, so no reload (that would drop other programs' rules).
+        echo 'for zone in $( (firewall-cmd --get-default-zone; firewall-cmd --get-active-zones | grep -v "^[[:space:]]" | cut -d" " -f1) | grep -Ev "^(docker|libvirt)" | sort -u); do'
+        for net in $LAN_NETS; do
+            for zone in "" "--permanent "; do
+                echo "firewall-cmd -q $zone--zone=\"\$zone\" --add-rich-rule='rule family=ipv4 source address=$net port port=${TOSS_PORTS/:/-} protocol=tcp accept'"
+            done
+        done
+        echo 'done'
+    fi
+}
+
+# Never fails the install: toss itself works without it.
+open_firewall() {
+    local cmds
+    [ -z "$TOSS_NO_FIREWALL" ] || return 0
+    cmds=$(firewall_commands)
+    [ -n "$cmds" ] || return 0
+    cmds="set -e
+$cmds"
+    echo "Your firewall is on. Opening ports ${TOSS_PORTS/:/-} to your local network so other devices can download from toss..."
+    if [ "$(id -u)" = 0 ]; then
+        sh -c "$cmds" && return 0
+    elif command -v sudo >/dev/null 2>&1; then
+        # sudo asks for the password on the terminal, so this works under `curl | bash`.
+        sudo sh -c "$cmds" && return 0
+    fi
+    echo "Warning: the firewall was not changed, so other devices may not reach your links."
+    echo "To open it later, run this installer again or run these commands as root:"
+    echo "$cmds"
+}
+
 mkdir -p "$DEST_DIR"
 DESTINATION="$DEST_DIR/toss$EXT"
 TMP="$DESTINATION.download"
@@ -112,6 +163,10 @@ chmod +x "$DESTINATION" 2>/dev/null || true
 # Downloaded binaries on macOS get a quarantine flag that blocks unsigned apps.
 if [ "$OS" = "darwin" ]; then
     xattr -d com.apple.quarantine "$DESTINATION" 2>/dev/null || true
+fi
+
+if [ "$OS" = "linux" ]; then
+    open_firewall || true
 fi
 
 if [ -n "$RC" ]; then

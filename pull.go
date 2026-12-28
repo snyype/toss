@@ -54,7 +54,7 @@ func runPull(cmd string, args []string) int {
 	}
 	u, err := url.Parse(link)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		fmt.Fprintln(os.Stderr, "Error: that does not look like a toss link, e.g. http://192.168.1.10:8080/host/download/file.zip")
+		fmt.Fprintln(os.Stderr, "Error: that does not look like a toss link, e.g. http://192.168.1.10:28080/host/download/file.zip")
 		return 2
 	}
 
