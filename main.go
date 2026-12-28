@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-var version = "2.3.1"
+var version = "2.4.0"
 
 // share describes the single file a toss process is serving.
 type share struct {
@@ -74,7 +74,7 @@ func runShare() int {
 		assumeYes   bool
 	)
 	flag.IntVar(&duration, "t", 300, "how long the link stays valid, in seconds")
-	flag.IntVar(&port, "p", 8080, "port to listen on (a free port is picked if it is busy)")
+	flag.IntVar(&port, "p", firstPort, fmt.Sprintf("port to listen on (if busy, the first free one of %d-%d)", firstPort, lastPort))
 	flag.BoolVar(&showVersion, "v", false, "show version")
 	flag.BoolVar(&quiet, "q", false, "hide the live transfer view (refreshed every second)")
 	flag.BoolVar(&assumeYes, "y", false, "zip and share a folder without asking first")
@@ -159,14 +159,12 @@ func runShare() int {
 
 	// Listen on all interfaces so the link works no matter which adapter
 	// the other machine reaches us through.
-	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	portGiven := false
+	flag.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "p" })
+	ln, err := listen(port, portGiven)
 	if err != nil {
-		fmt.Printf("Port %d is busy, picking a free port instead...\n", port)
-		ln, err = net.Listen("tcp", ":0")
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "Error: cannot start server:", err)
-			return 1
-		}
+		fmt.Fprintln(os.Stderr, "Error: cannot start server:", err)
+		return 1
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
@@ -197,6 +195,9 @@ func runShare() int {
 		for _, ip := range others {
 			fmt.Printf("  http://%s:%d%s\n", ip, actualPort, escapedPath)
 		}
+	}
+	if hint := firewallHint(actualPort); hint != "" {
+		fmt.Println(yellow("! ") + hint)
 	}
 	fmt.Println("Press Ctrl+C to stop sharing early.")
 

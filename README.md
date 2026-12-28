@@ -46,7 +46,7 @@ Run the command with the desired file and an optional duration:
 ```
 toss -t 300 myfile.txt      # share for 300 seconds (5 minutes)
 toss myfile.txt -t 60       # flags can also go after the file
-toss -p 9000 myfile.txt     # use a different port (a free one is picked if busy)
+toss -p 9000 myfile.txt     # use a different port (falls back to 28080-28089 if busy)
 toss myfolder               # share a folder: asks, then zips it as myfolder.zip
 toss -y myfolder            # zip and share without asking
 ```
@@ -55,7 +55,7 @@ When you share a folder, Toss zips it into a `temp` folder inside the Toss insta
 
 Toss prints a download link. On another device that has Toss, copy the green line:
 ```
-toss pull http://<your-ip>:8080/<hostname>/download/myfile.txt     # `toss stream <link>` does the same
+toss pull http://<your-ip>:28080/<hostname>/download/myfile.txt     # `toss stream <link>` does the same
 ```
 The file is saved to a `downloads` folder inside the Toss install directory (e.g. `C:\toss\downloads`), and the full path is printed when it finishes. If a file with that name is already there, the new one is saved as `myfile (1).txt`. If the download is interrupted (or you press Ctrl+C), run the same command again to resume.
 
@@ -63,12 +63,25 @@ The file is saved to a `downloads` folder inside the Toss install directory (e.g
 
 Without Toss on the other device:
 ```
-curl -o myfile.txt http://<your-ip>:8080/<hostname>/download/myfile.txt
-curl -C - -o myfile.txt http://<your-ip>:8080/<hostname>/download/myfile.txt   # resume an interrupted download
+curl -o myfile.txt http://<your-ip>:28080/<hostname>/download/myfile.txt
+curl -C - -o myfile.txt http://<your-ip>:28080/<hostname>/download/myfile.txt   # resume an interrupted download
 ```
 Or just open the link in a browser. Files are streamed from disk, so large files work without using extra memory, and downloads already in progress are allowed to finish when the link expires.
 
 If the printed address is not reachable (VPN, multiple network adapters), Toss also lists your other addresses to try. On Windows, allow `toss.exe` through the firewall when prompted.
+
+## Ports and firewall
+Toss uses the first free port from **28080 to 28089**, so the port normally stays the same between runs and several shares can run at once. Only if all ten are busy does it pick a random one.
+
+On Linux, if `ufw` or `firewalld` is on, `install.sh` asks for your sudo password and opens those ports to private (LAN) addresses only. Links have no password, so anyone on the network with the link can download the file. To install without touching the firewall:
+```
+curl -o- https://raw.githubusercontent.com/snyype/toss/main/install.sh | TOSS_NO_FIREWALL=1 bash
+```
+`toss update` does not change the firewall; run the installer once if you are updating from 2.3.1 or older. To undo it on ufw:
+```
+for n in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16; do sudo ufw delete allow from $n to any app Toss; done
+sudo rm /etc/ufw/applications.d/toss
+```
 
 While sharing, Toss shows a live view refreshed every 3 seconds: each client's IP and machine name, the app downloading (curl, Chrome, ...), progress, current speed, elapsed time and ETA, plus total speed and open connections. Use `-q` to hide it. Large files (several GB) are fine.
 

@@ -40,6 +40,8 @@ jobs:
           for os in linux darwin windows; do
             echo "go vet ($os)"; GOOS=$os go vet ./...
           done
+      - name: test
+        run: go test ./...
 
   pages:
     needs: check

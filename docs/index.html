@@ -77,6 +77,7 @@
   <h2 id="install">Install</h2>
   <p>macOS, Linux and Windows (Git Bash):</p>
   <pre><code><span class="p">$ </span>curl -o- https://raw.githubusercontent.com/snyype/toss/main/install.sh | bash</code></pre>
+  <p>On Linux, if ufw or firewalld is on, the installer asks for sudo to open ports 28080-28089 to your local network. Use <code>TOSS_NO_FIREWALL=1 bash</code> instead of <code>bash</code> to skip that.</p>
   <p>Windows PowerShell:</p>
   <pre><code><span class="p">PS&gt; </span>irm https://raw.githubusercontent.com/snyype/toss/main/install.ps1 | iex</code></pre>
   <p>Windows cmd:</p>
@@ -86,11 +87,11 @@
   <pre><code><span class="p">$ </span>toss -t 300 report.pdf
 Sharing report.pdf (2.4 MiB) for 5m0s.
 Download it from another device on the same network with:
-  <span class="g">toss pull http://192.168.1.65:8080/my-pc/download/report.pdf</span>
-  curl -o "report.pdf" http://192.168.1.65:8080/my-pc/download/report.pdf
-  or open in a browser: http://192.168.1.65:8080/my-pc/download/report.pdf</code></pre>
+  <span class="g">toss pull http://192.168.1.65:28080/my-pc/download/report.pdf</span>
+  curl -o "report.pdf" http://192.168.1.65:28080/my-pc/download/report.pdf
+  or open in a browser: http://192.168.1.65:28080/my-pc/download/report.pdf</code></pre>
   <p>On the other device, copy the green <code>toss pull</code> line, open the link in a browser, or use curl. To resume an interrupted curl download:</p>
-  <pre><code><span class="p">$ </span>curl -C - -o report.pdf http://192.168.1.65:8080/my-pc/download/report.pdf</code></pre>
+  <pre><code><span class="p">$ </span>curl -C - -o report.pdf http://192.168.1.65:28080/my-pc/download/report.pdf</code></pre>
 
   <h2>Share a folder</h2>
   <pre><code><span class="p">$ </span>toss photos
@@ -101,7 +102,7 @@ Sharing photos.zip (339.8 MiB) for 5m0s.</code></pre>
   <p>Toss asks before zipping; use <code>toss -y photos</code> to skip the question. The zip is made in a <code>temp</code> folder inside the Toss install directory and deleted when Toss exits. Your original folder is never modified.</p>
 
   <h2>Pull a file</h2>
-  <pre><code><span class="p">$ </span>toss pull http://192.168.1.65:8080/my-pc/download/photos.zip
+  <pre><code><span class="p">$ </span>toss pull http://192.168.1.65:28080/my-pc/download/photos.zip
   ████████████  100% 339.8 MiB/339.8 MiB 41.2 MiB/s   ETA 0s
 ✓ Downloaded photos.zip (339.8 MiB in 8.3s, avg 40.9 MiB/s)
 Saved to: <span class="g">C:\toss\downloads\photos.zip</span></code></pre>
@@ -140,7 +141,7 @@ Downloading ██████████████████████�
   </div>
 
   <h2>Options</h2>
-  <pre><code>toss [-t seconds] [-p port] [-q] [-y] &lt;file|folder&gt;  <span class="c"># share (default 300s, port 8080; -q hides the live view, -y zips folders without asking)</span>
+  <pre><code>toss [-t seconds] [-p port] [-q] [-y] &lt;file|folder&gt;  <span class="c"># share (default 300s, ports 28080-28089; -q hides the live view, -y zips folders without asking)</span>
 toss pull &lt;link&gt;                                     <span class="c"># download into toss's downloads folder</span>
 toss stream &lt;link&gt;                                   <span class="c"># same as toss pull</span>
 toss logs [-n count] [-path] [-clear]                <span class="c"># show recent activity</span>
